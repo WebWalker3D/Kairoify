@@ -76,6 +76,10 @@ Kairoify plays audio: music, radio, podcasts, audiobooks. It doesn't play video.
   many NAS boxes) are found automatically and browsed folder by folder.
 - **Funkwhale:** the Creative Commons tracks on Tanuki Tunes, the open Funkwhale pod, each
   shown with its license, plus any Funkwhale pod you add under Your servers.
+- **Play on:** the player's Play on… button lists every speaker the phone is connected to (the phone
+  itself, headphones, Bluetooth speakers, USB and HDMI audio), like Spotify's device picker. Pick one and
+  the music moves there. An Amazon Echo works too: pair it as a Bluetooth speaker ("Alexa, pair
+  Bluetooth") and it shows in the list.
 - **Dogmazic:** tens of thousands of freely licensed tracks; make a free account at
   play.dogmazic.net, then Settings › Your servers › Use Dogmazic.
 - **Icecast directory:** every station listed at dir.xiph.org, searchable from Radio
