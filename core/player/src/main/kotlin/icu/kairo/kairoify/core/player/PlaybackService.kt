@@ -20,6 +20,7 @@
 package icu.kairo.kairoify.core.player
 
 import android.net.ConnectivityManager
+import android.os.Bundle
 import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.annotation.OptIn
@@ -40,7 +41,9 @@ import androidx.media3.extractor.metadata.icy.IcyInfo
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -75,6 +78,11 @@ class PlaybackService : MediaLibraryService() {
     private val networkWatcher = NetworkWatcher()
     private lateinit var effects: AudioEffects
     private var soundListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private lateinit var outputs: AudioOutputs
+    private var stopWatchingOutputs: (() -> Unit)? = null
+
+    /** The speaker picked in the app's "Play on", or [OutputCommand.AUTOMATIC] to go where Android sends music. */
+    private var chosenOutput = OutputCommand.AUTOMATIC
 
     override fun onCreate() {
         super.onCreate()
@@ -104,6 +112,11 @@ class PlaybackService : MediaLibraryService() {
         effects.attach(player.audioSessionId)
         soundListener = sound.listen { effects.apply() }
         session = MediaLibrarySession.Builder(this, PresetSkipPlayer(player), SessionCallback()).build()
+        outputs = AudioOutputs(this)
+        // A picked speaker that disconnects hands music back to Android's choice (and "Play on" says so).
+        stopWatchingOutputs = outputs.watch {
+            if (chosenOutput != OutputCommand.AUTOMATIC && outputs.device(chosenOutput) == null) chooseOutput(OutputCommand.AUTOMATIC)
+        }
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkWatcher)
     }
 
@@ -113,6 +126,7 @@ class PlaybackService : MediaLibraryService() {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkWatcher) }
         scope.cancel()
         if (::effects.isInitialized) effects.release()
+        stopWatchingOutputs?.invoke()
         session?.run {
             player.release()
             release()
@@ -121,7 +135,41 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    /** Plays on the speaker with [id] ([OutputCommand.AUTOMATIC]: wherever Android routes music), and tells the app. */
+    private fun chooseOutput(id: Int) {
+        val device = if (id == OutputCommand.AUTOMATIC) null else outputs.device(id)
+        chosenOutput = device?.id ?: OutputCommand.AUTOMATIC
+        player.setPreferredAudioDevice(device)
+        session?.setSessionExtras(Bundle().apply { putInt(OutputCommand.EXTRA_ID, chosenOutput) })
+    }
+
     private inner class SessionCallback : MediaLibrarySession.Callback {
+        override fun onConnectAsync(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.ConnectionResult> {
+            val usual = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller).build()
+            // Only Kairoify's own screens pick the speaker; cars, watches and other apps get the usual commands.
+            if (controller.packageName != packageName) return Futures.immediateFuture(usual)
+            return Futures.immediateFuture(
+                MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
+                    .setAvailableSessionCommands(usual.availableSessionCommands.buildUpon().add(SessionCommand(OutputCommand.ACTION, Bundle.EMPTY)).build())
+                    .setSessionExtras(Bundle().apply { putInt(OutputCommand.EXTRA_ID, chosenOutput) })
+                    .build(),
+            )
+        }
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction != OutputCommand.ACTION) return super.onCustomCommand(session, controller, customCommand, args)
+            chooseOutput(args.getInt(OutputCommand.EXTRA_ID, OutputCommand.AUTOMATIC))
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,

@@ -21,6 +21,7 @@ package icu.kairo.kairoify.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
@@ -29,12 +30,14 @@ import androidx.media3.common.Player
 import icu.kairo.kairoify.core.model.MediaRef
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import icu.kairo.kairoify.core.model.Item
 import icu.kairo.kairoify.core.model.Station
 import icu.kairo.kairoify.core.player.MediaItems
+import icu.kairo.kairoify.core.player.OutputCommand
 import icu.kairo.kairoify.core.player.PlaybackService
 import icu.kairo.kairoify.core.player.restartCurrent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +90,21 @@ class PlayerConnection(private val context: Context, private val positions: Resu
     fun skipTo(index: Int) = withController {
         saveCurrent(it)
         it.seekToDefaultPosition(index)
+    }
+
+    private val _chosenOutput = MutableStateFlow(OutputCommand.AUTOMATIC)
+
+    /** The speaker picked in "Play on" (an [icu.kairo.kairoify.core.player.AudioOutput.id]), or AUTOMATIC. */
+    val chosenOutput: StateFlow<Int> = _chosenOutput.asStateFlow()
+
+    /** Plays on the speaker with [id]; [OutputCommand.AUTOMATIC] goes back to wherever Android sends music. */
+    fun chooseOutput(id: Int) = withController {
+        _chosenOutput.value = id
+        it.sendCustomCommand(SessionCommand(OutputCommand.ACTION, Bundle.EMPTY), Bundle().apply { putInt(OutputCommand.EXTRA_ID, id) })
+    }
+
+    private fun readOutput(extras: Bundle) {
+        _chosenOutput.value = extras.getInt(OutputCommand.EXTRA_ID, OutputCommand.AUTOMATIC)
     }
 
     /** Goes up every time a new queue starts (or playback stops), so late additions to an old queue are dropped. */
@@ -209,10 +227,13 @@ class PlayerConnection(private val context: Context, private val positions: Resu
                     this@PlayerConnection.sessionError = sessionError.message
                     publish(controller)
                 }
+
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) = readOutput(extras)
             })
             .buildAsync()
         future.addListener({
             val controller = future.get()
+            readOutput(controller.sessionExtras)
             controller.addListener(object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     // The previous item played to its end: next time it starts from the top.

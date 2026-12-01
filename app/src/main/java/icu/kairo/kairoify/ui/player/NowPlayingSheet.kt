@@ -157,6 +157,7 @@ fun NowPlayingSheet(
                     onStopped()
                 }) { Icon(KairoifyIcons.Stop, contentDescription = "Stop") }
             }
+            PlayOnButton(player)
             extraActions()
             if (findLyrics != null || (transcribe != null && wordsLabel != "Lyrics")) {
                 TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Hide ${wordsLabel.lowercase()}" else wordsLabel) }
