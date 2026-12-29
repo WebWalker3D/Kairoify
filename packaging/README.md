@@ -1,8 +1,10 @@
-# Kairoify desktop and CLI 0.6.0-4
+# Kairoify desktop and CLI 0.6.1
 
 Each download includes the desktop player and CLI. Download the artifact for your system and SHA256SUMS. Run `sha256sum --ignore-missing -c SHA256SUMS` on Fedora, or compare `shasum -a 256 Kairoify-macOS.zip` on macOS against the corresponding entry.
 
 ## Terminal player
+
+The startup sound plays once on first launch after installation or update to 0.6.1. Choose **Settings → Sound** or press **Shift+U** in the terminal player to turn it on for every launch. The two players share this setting. Scripted commands stay silent.
 
 Run `kairoify` or `kairoify tui` in a terminal. On macOS use `/Applications/Kairoify.app/Contents/MacOS/kairoify-cli tui`. Press **S** for stations, **/** for search, **Tab** to change filters, **Enter** to play, **v** to expand Now Playing and **Shift+V** to choose from 26 visuals. Duck Rave opens by default. Press **m** to cycle, **z** to shuffle scenes on track changes. Drag or use **h/j/k/l** in expanded view to steer, **b** for bursts, **c** for colors and **0** to reset. Press **?** for help and **q** to quit.
 
@@ -11,7 +13,7 @@ Run `kairoify` or `kairoify tui` in a terminal. On macOS use `/Applications/Kair
 For a system install, download the RPM and run the following from the download folder.
 
 ```sh
-sudo dnf install ./kairoify-0.6.0-0.1.desktop4.fc44.x86_64.rpm
+sudo dnf install ./kairoify-0.6.1-1.fc44.x86_64.rpm
 kairoify --help
 kairoify-desktop
 ```

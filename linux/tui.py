@@ -608,6 +608,10 @@ class Terminal:
             self.search(self.next_page)
         elif key == "i":
             self.prompt, self.edit = "Scan", ""
+        elif key == "U":
+            enabled = not lib.config().get("startupSound", False)
+            lib.setting("startupSound", enabled)
+            self.tell("Startup sound / " + ("on" if enabled else "off"))
         elif key == "V":
             self.picker = self.art.mode
         elif key == "z":
@@ -928,6 +932,7 @@ class Terminal:
                         "v Full  m Art  V Picker  z Shuffle",
                         "hjkl Steer in full view   b Burst",
                         "c Color   , . Speed   0 Center",
+                        "U Startup sound",
                     ]
                 ):
                     self.put(y + 2 + j, 1, line)
@@ -943,7 +948,7 @@ class Terminal:
                     "f Favorite   e Enqueue   a Add to playlist   i Scan folder",
                     "v Full   m/M Cycle   V Picker   z Shuffle visualizers   q Quit",
                     "Click + drag or hjkl in full view   b Burst   0 Center",
-                    "Click timeline to seek on recordings",
+                    "Click timeline to seek on recordings   U Startup sound",
                     "c Palette   , . or wheel Speed   Right-click Next art",
                     lib.ATTR,
                     lib.URL,
@@ -1004,8 +1009,9 @@ class Terminal:
         p.repeat = repeat
         previous = time.monotonic()
         try:
+            p.welcome()
             if rows:
-                p.start(rows, shuffle)
+                p.start(rows, shuffle, after_intro=True)
                 self.tab(6)
                 self.focus = True
             else:

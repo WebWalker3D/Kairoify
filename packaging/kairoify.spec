@@ -3,8 +3,8 @@
 %global __os_install_post %{nil}
 %global _build_id_links none
 Name: kairoify
-Version: 0.6.0
-Release: 0.1.desktop4%{?dist}
+Version: 0.6.1
+Release: 1%{?dist}
 Summary: Kairoify desktop and command-line audio player
 License: CPAL-1.0
 URL: https://github.com/WebWalker3D/Kairoify
@@ -41,6 +41,8 @@ install -m644 "$root$app/icon.png" "$root%{_datadir}/icons/hicolor/512x512/apps/
 %{_datadir}/icons/hicolor/512x512/apps/kairoify.png
 
 %changelog
+* Tue Dec 29 2026 WebWalker3D - 0.6.1-1
+- Bundle the first-launch startup sound and add a persistent opt-in.
 * Tue Dec 29 2026 WebWalker3D - 0.6.0-0.1.desktop4
 - Add Duck Rave, 26 terminal scenes, audio analysis, shuffle and visualizer plugins.
 

@@ -19,7 +19,10 @@
  */
 package icu.kairo.kairoify
 
+import android.media.MediaPlayer
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import icu.kairo.kairoify.core.player.SoundSettings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -108,10 +111,45 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var welcome: MediaPlayer? = null
+
+    private fun stopWelcome() {
+        welcome?.release()
+        welcome = null
+    }
+
+    private fun playWelcome(app: KairoifyApp) {
+        val settings = SoundSettings(this)
+        if (!settings.firstStartup && !settings.startupSound) return
+        val playback = app.container.playerConnection.nowPlaying
+        if (playback.value?.isPlaying == true) return
+        try {
+            val clip = MediaPlayer.create(this, R.raw.kairoify) ?: return
+            welcome = clip
+            clip.setOnCompletionListener { stopWelcome() }
+            clip.setOnErrorListener { _, _, _ -> stopWelcome(); true }
+            clip.start()
+            if (settings.firstStartup) settings.startupSound = false
+            lifecycleScope.launch {
+                playback.first { it?.isPlaying == true }
+                stopWelcome()
+            }
+        } catch (error: RuntimeException) {
+            stopWelcome()
+            android.util.Log.w("Kairoify", "Startup sound unavailable", error)
+        }
+    }
+
+    override fun onStop() {
+        stopWelcome()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val app = application as KairoifyApp
+        if (savedInstanceState == null && isTaskRoot) playWelcome(app)
         setContent {
             KairoifyTheme {
                 var splashDone by remember { mutableStateOf(app.attributionShown) }

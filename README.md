@@ -22,7 +22,9 @@ Kairoify plays audio: music, radio, podcasts, audiobooks. It doesn't play video.
 
 ## Status
 
-**Version 0.6.0 — your servers, links, your home network and Play on.**
+**Version 0.6.1 — startup sound**
+
+Kairoify plays its 5.2-second welcome once on first launch after installing or upgrading to 0.6.1. Enable **Startup sound** in **Settings → Sound** to hear it every launch. Press **Shift+U** in the terminal player to toggle the same preference as the desktop app. Scripted CLI commands skip the sound.
 
 - **Live radio:** browse and search ~50,000 stations from every country, and see
   what song is playing.
@@ -97,7 +99,7 @@ Run **`kairoify`** in a terminal to open the interactive player. Press **S** to 
 
 [Binary installation instructions](packaging/README.md) cover the Fedora 44 RPM,
 portable Linux archive, local DNF repository and Universal 2 macOS package.
-To produce the distribution under `dist/desktop-0.6.0-4/`, run
+To produce the distribution under `dist/desktop-0.6.1/`, run
 `./packaging/dist.sh` on Fedora 44 x86-64 with the Linux build and test
 dependencies, tmux, Zig, rpm-build, createrepo_c, cpio, desktop-file-utils and unzip.
 Use `--package-only` to repackage already tested builds.

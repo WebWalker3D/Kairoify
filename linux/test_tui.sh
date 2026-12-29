@@ -46,6 +46,10 @@ term send-keys Enter
 expect PLAYING
 term send-keys v
 expect "DUCK RAVE"
+term send-keys U
+expect "Startup sound / on"
+term send-keys U
+expect "Startup sound / off"
 term send-keys V
 expect "27 scenes"
 term send-keys Up Up Up Up Up Enter

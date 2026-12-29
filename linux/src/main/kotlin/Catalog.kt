@@ -70,7 +70,7 @@ private fun items(rows: List<Item>) = Json.encodeToJsonElement(rows)
 
 // One request per process. Configuration and resolved credentials travel only over pipes.
 private suspend fun request(q: JsonObject): JsonElement {
-    val client = createHttpClient(kairoifyUserAgent("0.6.0 Linux"), null)
+    val client = createHttpClient(kairoifyUserAgent("0.6.1 Linux"), null)
     val config = q.getValue("config").jsonObject
     val cache = File(q.str("cache"))
     val servers = Server.decodeAll(config["servers"]?.toString())

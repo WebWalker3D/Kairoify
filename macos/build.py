@@ -69,7 +69,7 @@ def build():
     for module in ("main", "cli", "tui", "visuals", "library", "player", "desktop", "media", "engine"):
         shutil.copy(CLIENT / (module + ".py"), RES)
     built = CLIENT / "build/app"
-    for name in ("icon.png", "LICENSE", "NOTICE.md", "AUDIO.md", "kairoify_engine.py"):
+    for name in ("icon.png", "kairoify.mp3", "LICENSE", "NOTICE.md", "AUDIO.md", "kairoify_engine.py"):
         shutil.copy(built / name, RES)
     shutil.copytree(built / "lib", RES / "lib")
     shutil.copytree(
@@ -82,8 +82,8 @@ def build():
         CFBundleName="Kairoify",
         CFBundleIdentifier="icu.kairo.Kairoify",
         CFBundlePackageType="APPL",
-        CFBundleShortVersionString="0.6.0",
-        CFBundleVersion="4",
+        CFBundleShortVersionString="0.6.1",
+        CFBundleVersion="5",
         LSMinimumSystemVersion="13.0",
         NSHighResolutionCapable=True,
         NSLocalNetworkUsageDescription="Discover and play audio from media servers on your network.",

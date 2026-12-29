@@ -51,12 +51,20 @@ import icu.kairo.kairoify.core.player.SoundSettings
 internal fun SoundSection() {
     val context = LocalContext.current
     val sound = remember { SoundSettings(context) }
+    var startup by remember { mutableStateOf(sound.startupSound) }
     var even by remember { mutableStateOf(sound.evenVolume) }
     var preset by remember { mutableIntStateOf(sound.equalizerPreset) }
     var menu by remember { mutableStateOf(false) }
     val presets = remember { sound.presetNames }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Sound", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Startup sound", style = MaterialTheme.typography.titleSmall)
+                Text("Play the Kairoify sound on every launch.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = startup, onCheckedChange = { startup = it; sound.startupSound = it })
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Column(Modifier.weight(1f)) {

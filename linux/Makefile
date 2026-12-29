@@ -30,6 +30,7 @@ catalog: | $(OUT)
 	../gradlew -p . installDist
 	cp -r build/install/kairoify-catalog/lib $(OUT)/
 	cp ../art/kairoify-logo.png $(OUT)/icon.png
+	cp ../app/src/main/res/raw/kairoify.mp3 $(OUT)/
 	cp ../LICENSE ../NOTICE.md ../AUDIO.md $(OUT)/
 build/python/.ready: ../core/ytdlp/requirements.txt
 	python3 -m pip install --upgrade --target build/python -r $<
@@ -46,6 +47,7 @@ install: all
 	sed 's|@APP@|$(APP)|g' kairoify.desktop >"$(PREFIX)/share/applications/icu.kairo.Kairoify.desktop"
 test: all
 	python3 test_linux.py
+	cd $(OUT) && PYTHONPATH=../.. python3 -m test_startup
 
 .PHONY: speech
 speech: | $(OUT)

@@ -16,11 +16,12 @@
 # The Original Code is Kairoify. The Initial Developer of the Original Code is
 # WebWalker3D. Attribution information: see NOTICE.md.
 
+import fcntl
 import os
 import random
 import threading
 from gi.repository import GLib
-from library import Gst, catalog, config, lookup, played, position, remember
+from library import DATA, ROOT, db, Gst, catalog, config, lookup, played, position, remember
 
 
 def background(work, done, failed):
@@ -49,6 +50,10 @@ class Player:
         self.queue = []
         self.index = -1
         self.pipeline = None
+        self.intro = None
+        self.intro_lock = None
+        self.intro_timeout = None
+        self.pending_start = False
         self.current = None
         self.serial = 0
         self.repeat = False
@@ -60,14 +65,80 @@ class Player:
         self.failed = False
         GLib.timeout_add_seconds(10, self.save)
 
-    def start(self, rows, shuffle=False):
+    def output(self, player, settings):
+        player.props.volume = self.volume
+        if os.getenv("KAIROIFY_NULL_AUDIO") == "1":
+            player.props.audio_sink = Gst.ElementFactory.make("fakesink")
+            player.props.audio_sink.props.sync = True
+        elif settings.get("device"):
+            sink = Gst.ElementFactory.make("pulsesink")
+            sink.props.device = settings["device"]
+            player.props.audio_sink = sink
+
+    def welcome(self):
+        # Only interactive launches call this. Keep the clip out of the queue,
+        # library, history and MPRIS. Coordinate the first play across processes.
+        clip = ROOT / "kairoify.mp3"
+        if not clip.is_file() or self.intro is not None or self.current:
+            return
+        try:
+            self.intro_lock = (DATA / "startup.lock").open("a")
+            fcntl.flock(self.intro_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            settings = config()
+            if not settings.get("startupSound", True):
+                self.end_welcome()
+                return
+            self.intro = Gst.ElementFactory.make("playbin3")
+            self.intro.props.flags = int(self.intro.props.flags) & ~5
+            self.output(self.intro, settings)
+            self.intro.props.uri = clip.as_uri()
+            bus = self.intro.get_bus()
+            bus.add_signal_watch()
+            bus.connect("message", self.welcome_message)
+            self.intro_timeout = GLib.timeout_add_seconds(10, self.end_welcome)
+            if self.intro.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
+                self.end_welcome()
+        except (OSError, GLib.Error, TypeError, AttributeError):
+            self.end_welcome()
+
+    def welcome_message(self, bus, msg):
+        if self.intro is None or bus != self.intro.get_bus():
+            return
+        if msg.type == Gst.MessageType.STATE_CHANGED and msg.src == self.intro:
+            if msg.parse_state_changed()[1] == Gst.State.PLAYING:
+                # An explicit user choice always wins, including during startup.
+                with db() as conn:
+                    conn.execute("INSERT OR IGNORE INTO settings VALUES ('startupSound','false')")
+        elif msg.type in (Gst.MessageType.EOS, Gst.MessageType.ERROR):
+            self.end_welcome()
+
+    def end_welcome(self):
+        if self.intro_timeout is not None:
+            GLib.source_remove(self.intro_timeout)
+            self.intro_timeout = None
+        if self.intro is not None:
+            self.intro.get_bus().remove_signal_watch()
+            self.intro.set_state(Gst.State.NULL)
+            self.intro = None
+        if self.intro_lock:
+            self.intro_lock.close()
+            self.intro_lock = None
+        if self.pending_start:
+            self.pending_start = False
+            self.select(0)
+        return False
+
+    def start(self, rows, shuffle=False, after_intro=False):
         queue = [r for r in rows if r["type"] != "album"]
         if not queue:
             raise ValueError("Open an album or folder to choose its tracks")
         if shuffle:
             random.shuffle(queue)
         self.queue = queue
-        self.select(0)
+        if after_intro and self.intro is not None:
+            self.pending_start = True
+        else:
+            self.select(0)
 
     def select(self, index):
         self.stop()
@@ -102,14 +173,7 @@ class Player:
         player = Gst.ElementFactory.make("playbin3")
         self.pipeline = player
         player.props.flags = int(player.props.flags) & ~5
-        player.props.volume = self.volume
-        if os.getenv("KAIROIFY_NULL_AUDIO") == "1":
-            player.props.audio_sink = Gst.ElementFactory.make("fakesink")
-            player.props.audio_sink.props.sync = True
-        elif config().get("device"):
-            sink = Gst.ElementFactory.make("pulsesink")
-            sink.props.device = config()["device"]
-            player.props.audio_sink = sink
+        self.output(player, config())
         filters = []
         if Gst.ElementFactory.find("equalizer-3bands"):
             filters.append("equalizer-3bands name=eq")
@@ -261,6 +325,8 @@ class Player:
         return True
 
     def stop(self):
+        self.pending_start = False
+        self.end_welcome()
         self.serial += 1
         self.save()
         self.started = False

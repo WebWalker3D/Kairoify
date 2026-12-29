@@ -30,6 +30,13 @@ import android.util.Log
 class SoundSettings(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
 
+    // An absent preference requests a single welcome. An explicit true persists.
+    val firstStartup: Boolean get() = !prefs.contains(STARTUP)
+
+    var startupSound: Boolean
+        get() = prefs.getBoolean(STARTUP, false)
+        set(value) = prefs.edit().putBoolean(STARTUP, value).apply()
+
     /** Evens out loud and quiet tracks (a gentle compressor and limiter). */
     var evenVolume: Boolean
         get() = prefs.getBoolean(EVEN, false)
@@ -59,6 +66,7 @@ class SoundSettings(private val prefs: SharedPreferences) {
 
     private companion object {
         const val PREFS = "sound"
+        const val STARTUP = "startup_sound"
         const val EVEN = "even_volume"
         const val PRESET = "eq_preset"
         const val PRESETS = "eq_presets"

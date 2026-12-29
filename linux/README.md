@@ -35,6 +35,7 @@ Run `kairoify` in a terminal, or explicitly use `kairoify tui`. The opening list
 | v | Expand or collapse Now Playing |
 | m / Shift+M | Cycle forward or backward through all 26 visualizers |
 | Shift+V | Pick a scene with the arrow keys and Enter |
+| Shift+U | Toggle the startup sound for future desktop and terminal launches |
 | z | Shuffle visualizers when the track or radio title changes |
 | h / j / k / l | Steer left, down, up or right in expanded Now Playing |
 | b / c | Fire a burst or cycle through Amber, Neon, Lagoon and Ember |

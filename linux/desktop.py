@@ -197,6 +197,7 @@ class Window:
         GLib.timeout_add(400, self.tick)
         self.home()
         self.win.present()
+        self.player.welcome()
 
     def close(self, *_):
         self.version += 1
@@ -415,9 +416,9 @@ class Window:
         else:
             self.play([r])
 
-    def play(self, rows, shuffle=False):
+    def play(self, rows, shuffle=False, after_intro=False):
         try:
-            self.player.start(rows, shuffle)
+            self.player.start(rows, shuffle, after_intro)
         except ValueError as error:
             self.status.set_text(str(error))
 
@@ -779,6 +780,12 @@ class Window:
             self.player.equalize(values)
             lib.setting("eq", values)
 
+        self.section("STARTUP")
+        startup = Gtk.CheckButton(
+            label="Play startup sound on every launch", active=lib.config().get("startupSound", False)
+        )
+        startup.connect("toggled", lambda b: lib.setting("startupSound", b.get_active()))
+        self.list.append(startup)
         self.section("EQUALIZER")
         for i, name in enumerate(["Bass", "Midrange", "Treble"]):
             self.list.append(label(name))
@@ -932,7 +939,10 @@ def main():
 
     def opened(app, files, count, hint):
         activate(app)
-        app.ui.task(lambda: [lib.target(f.get_path()) for f in files], app.ui.play)
+        app.ui.task(
+            lambda: [lib.target(f.get_path()) for f in files],
+            lambda rows: app.ui.play(rows, after_intro=True),
+        )
 
     app.connect("activate", activate)
     app.connect("open", opened)
