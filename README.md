@@ -2,6 +2,8 @@
 
 **The encyclopedia of free music. Open-source radio.**
 
+Available for **Android**, **Linux desktop** (Fedora 44) and **macOS** (experimental, Apple Silicon and Intel). Linux and macOS also include a **CLI** and an [interactive terminal player](linux/README.md#interactive-terminal-player).
+
 - Project home: <https://github.com/WebWalker3D/Kairoify>
 - Downloads: <https://github.com/WebWalker3D/Kairoify/releases>
 - Bugs and ideas: <https://github.com/WebWalker3D/Kairoify/issues>
@@ -16,7 +18,7 @@ Kairoify plays audio: music, radio, podcasts, audiobooks. It doesn't play video.
 - No accounts, no ads, no tracking.
 - Every source can be switched on or off in Settings.
 - Everything runs on your device — there is no Kairoify server, and none is planned.
-  The phone talks to each source directly.
+  Your device talks to each source directly.
 
 ## Status
 
@@ -95,7 +97,7 @@ Run **`kairoify`** in a terminal to open the interactive player. Press **S** to 
 
 [Binary installation instructions](packaging/README.md) cover the Fedora 44 RPM,
 portable Linux archive, local DNF repository and Universal 2 macOS package.
-To produce the distribution under `dist/desktop-0.6.0-2/`, run
+To produce the distribution under `dist/desktop-0.6.0-3/`, run
 `./packaging/dist.sh` on Fedora 44 x86-64 with the Linux build and test
 dependencies, tmux, Zig, rpm-build, createrepo_c, cpio, desktop-file-utils and unzip.
 Use `--package-only` to repackage already tested builds.

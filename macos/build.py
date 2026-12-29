@@ -83,7 +83,7 @@ def build():
         CFBundleIdentifier="icu.kairo.Kairoify",
         CFBundlePackageType="APPL",
         CFBundleShortVersionString="0.6.0",
-        CFBundleVersion="2",
+        CFBundleVersion="3",
         LSMinimumSystemVersion="13.0",
         NSHighResolutionCapable=True,
         NSLocalNetworkUsageDescription="Discover and play audio from media servers on your network.",

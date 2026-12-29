@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-out="$root/dist/desktop-0.6.0-2"
+out="$root/dist/desktop-0.6.0-3"
 mkdir -p "$out"
 if [[ $(uname -m) != x86_64 || $(rpm -E '%{fedora}') != 44 ]]; then
     echo "Build this distribution on Fedora 44 x86_64" >&2
