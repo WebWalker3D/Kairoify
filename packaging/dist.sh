@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-out="$root/dist/desktop-0.6.0-3"
+out="$root/dist/desktop-0.6.0-4"
 mkdir -p "$out"
 if [[ $(uname -m) != x86_64 || $(rpm -E '%{fedora}') != 44 ]]; then
     echo "Build this distribution on Fedora 44 x86_64" >&2
@@ -19,7 +19,7 @@ stage=$(mktemp -d "$root/linux/build/dist.XXXXXXXX")
 trap 'python3 -c "import shutil, sys; shutil.rmtree(sys.argv[1])" "$stage"' EXIT
 app="$stage/Kairoify"
 mkdir -p "$app" "$stage/repo"
-cp -a linux/build/app/{kairoify,kairoify-desktop,library.so,player.so,desktop.so,media.so,cli.so,tui.so,whisper-cli,whisper-LICENSE,lib,engine.py,kairoify_engine.py,icon.png} "$app/"
+cp -a linux/build/app/{kairoify,kairoify-desktop,library.so,player.so,desktop.so,media.so,cli.so,tui.so,visuals.so,whisper-cli,whisper-LICENSE,lib,engine.py,kairoify_engine.py,icon.png} "$app/"
 cp linux/{kairoify.desktop,README.md} LICENSE NOTICE.md AUDIO.md "$app/"
 mkdir "$app/python"
 tar -C linux/build/app/python --exclude=bin --exclude=share --exclude=.ready --exclude=__pycache__ --exclude='*.pyc' -cf - . | tar -C "$app/python" -xf -

@@ -12,11 +12,19 @@ trap cleanup EXIT
 export XDG_DATA_HOME="$tmp" KAIROIFY_NULL_AUDIO=1
 export PATH="${KAIROIFY_BIN:-$PWD/build/app}:$PATH"
 python3 - <<'PY'
-import os, wave
+import os, wave, struct
 with wave.open(os.environ["XDG_DATA_HOME"]+"/test.wav","wb") as f:
-    f.setparams((1,2,16000,0,"NONE","NONE"))
-    f.writeframes(bytes(32000*60))
+    f.setparams((2,2,16000,0,"NONE","NONE"))
+    f.writeframes(struct.pack("<hh", 1000, 8000)*16000*60)
 PY
+export KAIROIFY_VISUALIZERS="$tmp/probe.py"
+cat >"$tmp/probe.py" <<'PLUGIN'
+@register("Test Probe")
+def probe(c, audio, state):
+    if (audio.rate==16000 and audio.channels==2 and audio.balance>.6 and
+        audio.peak>.2 and len(audio.pcm)>0 and audio.elapsed>0 and max(audio.bands)>0):
+        c.put(1,1,"Stereo and FFT verified")
+PLUGIN
 expect() {
     for i in {1..100}; do
         if term capture-pane -p | grep -qF "$1"; then return; fi
@@ -36,7 +44,17 @@ term send-keys i "$tmp" Enter
 expect "test "
 term send-keys Enter
 expect PLAYING
-term send-keys v m
+term send-keys v
+expect "DUCK RAVE"
+term send-keys V
+expect "27 scenes"
+term send-keys Up Up Up Up Up Enter
+expect 'Stereo and FFT verified'
+term send-keys z
+expect 'Shuffle visualizers / on'
+term send-keys z m
+expect VINYL
+term send-keys m
 expect HORIZON
 term send-keys m
 expect SPECTRUM
@@ -61,7 +79,7 @@ term send-keys f
 expect 'Added to favorites'
 term resize-window -x 52 -y 18
 term send-keys m
-expect VINYL
+expect "DUCK RAVE"
 term send-keys q
 expect 'status=0'
 kairoify --json favorites | python3 -c 'import json,sys; assert json.load(sys.stdin)["items"][0]["title"]=="test"'

@@ -20,6 +20,8 @@
 
 import curses as c
 import math
+import random
+import visuals as fx
 import os
 import time
 import unicodedata
@@ -29,14 +31,14 @@ import library as lib
 from player import Player, background
 
 GOLD, CYAN, DIM, WHITE, CORAL, PURPLE, SELECT = range(1, 8)
-MODES = ("Vinyl", "Horizon", "Spectrum", "Warp")
+MODES = fx.CLASSIC + tuple(fx.SCENES)
 THEMES = (
     ("Amber", (215, 80, 245, 255, 203, 141)),
     ("Neon", (213, 51, 104, 231, 198, 129)),
     ("Lagoon", (121, 45, 67, 195, 87, 69)),
     ("Ember", (220, 209, 137, 230, 196, 167)),
 )
-SPEEDS = (0.25, 0.5, 1, 1.5, 2, 3)
+SPEEDS = fx.SPEEDS
 
 FILTERS = ("all", "song", "album", "station")
 TABS = ("Radio", "Favorites", "Local", "History", "Playlists", "Queue")
@@ -92,10 +94,38 @@ def palette(theme=0):
 
 class Art:
     def __init__(self):
-        self.mode = 0
+        self.mode = MODES.index("Duck Rave")
+        self.audio = fx.Analysis()
+        self.state = {}
+        self.last = self.previous = None
+        self.fade = self.elapsed = self.dt = 0.0
+        self.error = ""
+        self.shuffle = False
+        self.track = None
+        self.live_title = ""
         self.phase = 0.0
         self.reset()
         self.silence()
+
+    def switch(self, mode):
+        self.previous = self.last
+        self.fade = 0.65
+        self.mode = mode
+        self.state = {}
+        self.error = ""
+
+    def load(self, track):
+        if self.shuffle and self.track is not None and self.track != track:
+            self.switch((self.mode + random.randrange(1, len(MODES))) % len(MODES))
+        self.track = track
+        self.live_title = ""
+        self.silence()
+
+    def metadata(self, title):
+        if self.shuffle and title and self.live_title and self.live_title != title:
+            self.switch((self.mode + random.randrange(1, len(MODES))) % len(MODES))
+        if title:
+            self.live_title = title
 
     def reset(self):
         self.u, self.v = 0.5, 0.5
@@ -104,6 +134,7 @@ class Art:
         self.kick = 0
 
     def silence(self):
+        self.audio.reset()
         self.levels = []
         self.peaks = []
         self.bass = 0
@@ -113,6 +144,7 @@ class Art:
         if not db:
             return
         levels = [min(1, max(0, (float(v) + 75) / 66)) for v in db]
+        self.audio.update(levels)
         bass = max(levels[:5])
         # Detect new attacks against a moving floor rather than a fixed volume.
         self.beat = max(self.beat, min(1, max(0, bass - self.bass) * 3))
@@ -133,7 +165,12 @@ class Art:
         self.bursts = self.bursts[-5:] + [(self.u, self.v, 0.0)]
 
     def tick(self, dt, paused):
+        self.fade = max(0.0, self.fade - dt)
+        if not self.fade:
+            self.previous = None
+        self.dt = 0 if paused else dt * SPEEDS[self.speed]
         if not paused:
+            self.audio.clock += dt
             self.phase += dt * SPEEDS[self.speed] * (1 + 0.45 * self.beat)
             self.beat *= math.exp(-6 * dt)
         # Manual effects are independent of playback, even when paused.
@@ -179,6 +216,32 @@ class Art:
     def draw(self, put, y, x, w, h, idle):
         if h < 3 or w < 10:
             return
+        canvas = fx.Canvas(w, h)
+        frame = self.audio.frame(self, self.dt, self.elapsed)
+        if self.mode < len(fx.CLASSIC):
+            self.classic(lambda row, col, ch, color: canvas.put(col, row, ch, color), 0, 0, w, h, idle)
+        elif not self.error:
+            try:
+                fx.SCENES[MODES[self.mode]](canvas, frame, self.state)
+            except (Exception, SystemExit) as exc:
+                self.error = f"{type(exc).__name__}: {exc}"
+        if self.error:
+            canvas = fx.Canvas(w, h)
+            canvas.put(0, 0, "Visualizer failed / m to skip", CORAL)
+            canvas.put(0, 1, self.error)
+        if self.previous and (self.previous.w, self.previous.h) == (w, h):
+            for pos in self.previous.cells.keys() | canvas.cells.keys():
+                if (pos[0] * 0.618034 + pos[1] * 0.414214) % 1 < self.fade / 0.65:
+                    if pos in self.previous.cells:
+                        canvas.cells[pos] = self.previous.cells[pos]
+                    else:
+                        canvas.cells.pop(pos, None)
+        self.last = canvas
+        for (col, row), (ch, color) in canvas.cells.items():
+            put(y + row, x + col, ch, color)
+        self.sparks(put, y, x, w, h)
+
+    def classic(self, put, y, x, w, h, idle):
         if self.mode == 0:
             if self.levels and not idle and w > 2 * h + 8:
                 # Bass-driven reflections at the edges of the turntable.
@@ -194,7 +257,6 @@ class Art:
             self.bars(put, y, x, w, h, idle)
         else:
             self.warp(put, y, x, w, h)
-        self.sparks(put, y, x, w, h)
 
     def vinyl(self, put, y, x, w, h):
         # Terminals have roughly twice as many horizontal cells per inch.
@@ -295,8 +357,12 @@ class Terminal:
         self.colors = palette()
         self.art_box = None
         self.dragging = False
+        global MODES
+        errors = fx.plugins()
+        MODES = fx.CLASSIC + tuple(fx.SCENES)
+        self.picker = None
         self.art = Art()
-        self.player = Player(self.notice, self.finished, self.art.spectrum)
+        self.player = Player(self.notice, self.finished, self.art.spectrum, self.art.audio.samples)
         self.page = ""
         self.rows = []
         self.favorites = {r["id"] for r in lib.results("favorites")["items"]}
@@ -311,6 +377,8 @@ class Terminal:
         self.running = True
         self.state = "Ready"
         self.back = []
+        if errors:
+            self.tell("Plugin error: " + errors[0], 8)
 
     def tell(self, text, seconds=3):
         self.note = text
@@ -319,7 +387,9 @@ class Terminal:
     def notice(self, state, text):
         self.state = state
         if state == "Loading":
-            self.art.silence()
+            self.art.load(self.player.current["id"])
+        elif state == "Live":
+            self.art.metadata(text)
         elif state == "Error":
             self.tell(text, 7)
 
@@ -464,7 +534,7 @@ class Terminal:
         if state & c.BUTTON1_RELEASED:
             self.dragging = False
             return
-        if self.help or self.prompt:
+        if self.help or self.prompt or self.picker is not None:
             return
         if my == self.h - 4 and 10 <= mx < self.w - 12 and state & c.BUTTON1_PRESSED:
             player = self.player
@@ -503,6 +573,16 @@ class Terminal:
         if key in ("q", "\x04"):
             self.running = False
             return
+        if self.picker is not None:
+            if key in ("j", c.KEY_DOWN, "k", c.KEY_UP):
+                self.picker = (self.picker + (1 if key in ("j", c.KEY_DOWN) else -1)) % len(MODES)
+            elif key in ("\n", "\r", c.KEY_ENTER):
+                self.art.switch(self.picker)
+                self.focus = True
+                self.picker = None
+            elif key in ("V", "\x1b"):
+                self.picker = None
+            return
         if self.help or key == "?":
             self.help = not self.help
             return
@@ -528,12 +608,17 @@ class Terminal:
             self.search(self.next_page)
         elif key == "i":
             self.prompt, self.edit = "Scan", ""
+        elif key == "V":
+            self.picker = self.art.mode
+        elif key == "z":
+            self.art.shuffle = not self.art.shuffle
+            self.tell("Shuffle visualizers / " + ("on" if self.art.shuffle else "off"))
         elif key == "v":
             self.focus = not self.focus
         elif key in ("m", "M"):
             if not self.art_box:
                 self.focus = True
-            self.art.mode = (self.art.mode + (1 if key == "m" else -1)) % len(MODES)
+            self.art.switch((self.art.mode + (1 if key == "m" else -1)) % len(MODES))
             self.art.burst()
         elif key == "b":
             if not self.art_box:
@@ -690,7 +775,11 @@ class Terminal:
         mode = MODES[self.art.mode].upper()
         if self.art.mode == 2 and not self.art.levels and p.started:
             mode = "DEMO"
-        self.put(y, x + w - 10, mode.rjust(9), DIM)
+        if self.art.shuffle:
+            mode = "~ " + mode
+        mode = mode[: max(1, w - 12)]
+        self.put(y, x + w - len(mode), mode, GOLD)
+        self.art.elapsed = (p.times()[0] / 1000 or self.art.audio.clock) if p.started else 0
         self.art_box = (x, y + 1, w, h - 3)
         self.art.draw(self.put, y + 1, x, w, h - 3, not p.current)
         r = p.current or self.selected()
@@ -758,7 +847,7 @@ class Terminal:
                 self.put(
                     self.h - 2,
                     1,
-                    f"{SPEEDS[self.art.speed]:g}x  hjkl steer  b burst  c color  , . speed  0 center  click + drag",
+                    f"{SPEEDS[self.art.speed]:g}x  V scenes  z shuffle  hjkl steer  b burst  c color  , . speed  0 center  click + drag",
                     GOLD,
                 )
             elif self.selected():
@@ -782,7 +871,7 @@ class Terminal:
                 self.h - 1,
                 1,
                 (
-                    "/ Search  S Stations  Space Pause  v Player  m Art  b Burst  ? Keys  q Quit"
+                    "/ Search  S Stations  Space Pause  v Player  m Art  V Scenes  ? Keys  q Quit"
                     if self.w >= 78
                     else (
                         "/ Search  S Stations  Space Pause  v Player  m Art  ? Keys  q Quit"
@@ -807,6 +896,22 @@ class Terminal:
             self.screen.refresh()
             return
         y = self.header()
+        if self.picker is not None:
+            self.put(y, 2, "VISUALIZERS   /   " + str(len(MODES)) + " scenes", GOLD, bold=True)
+            count = self.h - y - 4
+            start = max(0, min(self.picker - count // 2, len(MODES) - count))
+            for i, name in enumerate(MODES[start : start + count], start):
+                selected = i == self.picker
+                self.put(
+                    y + 2 + i - start,
+                    2,
+                    ("> " if selected else "  ") + f"{i+1:02}   {name}",
+                    CYAN if selected else WHITE,
+                    bold=selected,
+                )
+            self.put(self.h - 1, 1, "Up/down  Enter choose  Esc back", GOLD)
+            self.screen.refresh()
+            return
         if self.help:
             self.put(y, 1, "KEYS    /    press any key to return", GOLD, bold=True)
             if self.w < 70:
@@ -820,7 +925,7 @@ class Terminal:
                         "Arrows Move/seek   +/- Volume",
                         "r Repeat   s Shuffle   f Favorite",
                         "a Add to playlist   e Enqueue",
-                        "v Full player    m Art    q Quit",
+                        "v Full  m Art  V Picker  z Shuffle",
                         "hjkl Steer in full view   b Burst",
                         "c Color   , . Speed   0 Center",
                     ]
@@ -836,7 +941,7 @@ class Terminal:
                     "Space Pause   n/p Next/previous   x Stop   +/- Volume",
                     "Left/right Seek 10s   r Repeat   s Shuffle list",
                     "f Favorite   e Enqueue   a Add to playlist   i Scan folder",
-                    "v Full player   m/M Next/previous art   q Quit",
+                    "v Full   m/M Cycle   V Picker   z Shuffle visualizers   q Quit",
                     "Click + drag or hjkl in full view   b Burst   0 Center",
                     "Click timeline to seek on recordings",
                     "c Palette   , . or wheel Speed   Right-click Next art",

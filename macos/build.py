@@ -66,7 +66,7 @@ def build():
     BIN.mkdir(parents=True)
     RES.mkdir()
     universal()
-    for module in ("main", "cli", "tui", "library", "player", "desktop", "media", "engine"):
+    for module in ("main", "cli", "tui", "visuals", "library", "player", "desktop", "media", "engine"):
         shutil.copy(CLIENT / (module + ".py"), RES)
     built = CLIENT / "build/app"
     for name in ("icon.png", "LICENSE", "NOTICE.md", "AUDIO.md", "kairoify_engine.py"):
@@ -83,7 +83,7 @@ def build():
         CFBundleIdentifier="icu.kairo.Kairoify",
         CFBundlePackageType="APPL",
         CFBundleShortVersionString="0.6.0",
-        CFBundleVersion="3",
+        CFBundleVersion="4",
         LSMinimumSystemVersion="13.0",
         NSHighResolutionCapable=True,
         NSLocalNetworkUsageDescription="Discover and play audio from media servers on your network.",

@@ -40,10 +40,11 @@ def background(work, done, failed):
 
 
 class Player:
-    def __init__(self, notify, finished, spectrum=None):
+    def __init__(self, notify, finished, spectrum=None, samples=None):
         Gst.init(None)
         self.notify = notify
         self.spectrum = spectrum
+        self.samples = samples
         self.finished = finished
         self.queue = []
         self.index = -1
@@ -114,12 +115,32 @@ class Player:
             filters.append("equalizer-3bands name=eq")
         if config().get("compress") and Gst.ElementFactory.find("audiodynamic"):
             filters.append("audioconvert ! audiodynamic threshold=0.45 ratio=0.4 ! audioconvert")
+        if self.samples:
+            filters.append(
+                "audioconvert ! audio/x-raw,format=F32LE,layout=interleaved ! identity name=pcm ! audioconvert"
+            )
         if self.spectrum and Gst.ElementFactory.find("spectrum"):
             filters.append(
                 "audioconvert ! spectrum bands=96 threshold=-75 interval=60000000 ! audioconvert"
             )
         if filters:
             player.props.audio_filter = Gst.parse_bin_from_description(" ! ".join(filters), True)
+            if self.samples:
+                # Copy only a bounded tail on the streaming thread. Analyze it on the UI thread.
+                tap = player.props.audio_filter.get_by_name("pcm")
+                callback = self.samples
+
+                def handoff(element, buffer):
+                    caps = element.get_static_pad("sink").get_current_caps().get_structure(0)
+                    channels = caps.get_value("channels")
+                    size = buffer.get_size()
+                    count = min(size, 1024 * channels * 4)
+                    if count:
+                        callback(
+                            buffer.extract_dup(size - count, count), channels, caps.get_value("rate")
+                        )
+
+                tap.connect("handoff", handoff)
             self.equalize(config().get("eq", [0, 0, 0]))
 
         def setup(_, source):

@@ -10,7 +10,7 @@ endif
 INCLUDE ?= $(shell python3 -c 'import sysconfig;print(sysconfig.get_path("include"))')
 PYLIB ?= -lpython$(PY)
 CFLAGS ?= -O2
-MODULES := cli tui library player desktop media
+MODULES := cli tui visuals library player desktop media
 .PHONY: all catalog install test engine
 all: speech $(OUT)/kairoify $(OUT)/kairoify-desktop $(MODULES:%=$(OUT)/%.so) catalog engine
 
@@ -60,4 +60,5 @@ test-desktop: all
 
 .PHONY: test-tui
 test-tui: all
+	cd $(OUT) && PYTHONPATH=../.. python3 -m unittest test_visuals
 	bash test_tui.sh

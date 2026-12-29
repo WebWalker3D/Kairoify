@@ -33,7 +33,9 @@ Run `kairoify` in a terminal, or explicitly use `kairoify tui`. The opening list
 | Space, n/p, x | Pause or resume, next or previous, stop |
 | Left/right, +/− | Seek ten seconds, change volume |
 | v | Expand or collapse Now Playing |
-| m / Shift+M | Cycle forward or backward through Vinyl, Horizon, Spectrum and Warp |
+| m / Shift+M | Cycle forward or backward through all 26 visualizers |
+| Shift+V | Pick a scene with the arrow keys and Enter |
+| z | Shuffle visualizers when the track or radio title changes |
 | h / j / k / l | Steer left, down, up or right in expanded Now Playing |
 | b / c | Fire a burst or cycle through Amber, Neon, Lagoon and Ember |
 | Comma / period | Slow down or speed up the animation (0.25× to 3×) |
@@ -45,6 +47,35 @@ Run `kairoify` in a terminal, or explicitly use `kairoify tui`. The opening list
 In terminals with mouse support, click the artwork to trigger a burst and drag to steer. Move the record, shift the sunset, highlight a frequency band or fly through the Warp starfield. Right-click to switch scenes and scroll over the artwork to change animation speed. Playback speed stays the same. Click the timeline to seek in a track. Live stations skip this control.
 
 Start directly in Now Playing with `kairoify tui "$HOME/Music/recording.wav"`, `kairoify tui --favorites` or `kairoify play --playlist Road --tui`. Normal subcommands and JSON output remain available. The terminal needs at least 40 columns by 16 rows. Use 80×24 or larger for a split view and 100×32 for the full ASCII banner. Set `NO_COLOR=1` for monochrome. The GStreamer spectrum plugin drives the bars and bass animation. Without it the player shows a decorative demo.
+
+### Visualizers
+
+Duck Rave opens by default. Use **Shift+V** to browse, **Enter** to select, or **Esc** to cancel. The **z** toggle dissolves between scenes on new tracks and radio titles. It leaves the queue order alone. Some scenes respond to steering, others run autonomously. Press **b** for a manual burst in any scene.
+
+- **Space** — Event Horizon, Warp, Cosmogenesis, Nebula Tunnel, ASCII Earth
+- **Signals and shapes** — Vinyl, Spectrum, Digital Rain, Disco Donut, Fractal Descent, Kaleidoscope, DNA Helix
+- **Landscapes** — Horizon, Frequency City, Earthquake, Lightning Storm, Inferno, Sonic Terrain
+- **Simulations** — Duck Rave, Audio Genesis, Fluid Dynamics, Pong Orchestra, Aquarium, Rube Goldberg, Flocking, The Last 10%
+
+Beat and tempo detection are estimates. Digital Rain uses midrange energy as a proxy for vocals. Lightning and beat effects can flash.
+
+### Write a terminal visualizer
+
+Save this as `meter.py` and run `KAIROIFY_VISUALIZERS="$PWD/meter.py" kairoify tui`. Select **Peak meter** with **Shift+V**. Supply multiple paths separated by colons. Only load trusted Python files. They execute in the player process with your user permissions and can access audio. No third-party plugins load by default.
+
+```python
+@register("Peak meter")
+def render(canvas, audio, state):
+    state["beats"] = state.get("beats", 0) + int(audio.beat)
+    canvas.put(0, 0, f'{audio.bpm} BPM   {state["beats"]} beats', 2)
+    canvas.put(0, 1, "#" * int(min(1, audio.peak) * canvas.w), 1)
+```
+
+Each frame receives a fresh clipped ASCII buffer with `w`, `h`, `put(x, y, text, color=4)` and `line(x1, y1, x2, y2, ch, color)`. Colors 1–6 map to gold, cyan, dim, white, coral and purple in the default palette. The state dictionary lasts until the scene changes. Keep rendering fast and avoid blocking I/O.
+
+- `pcm` holds up to 1,024 interleaved float32 frames. `channels` and `rate` describe the format. `volume` is RMS, `peak` is maximum absolute amplitude and `balance` ranges from −1 (left) to 1 (right).
+- `bands` holds 96 normalized FFT magnitudes when GStreamer spectrum is available. `bass`, `mid`, `treble`, `sustain`, `hit` and `pulse` are normalized energy and transient controls. `beat` marks a new attack. `bpm` is zero when unknown.
+- `elapsed` tracks playback seconds. `t` and `dt` are animation time and step in seconds. `u` and `v` are normalized steering coordinates. `kick` is the manual burst intensity.
 
 ## Terminal
 
