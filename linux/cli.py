@@ -81,6 +81,13 @@ def parser():
         if op == "search":
             a.add_argument("query")
             a.add_argument("--page")
+            a.add_argument(
+                "--type",
+                dest="media_type",
+                choices=("all", "song", "album", "station"),
+                default="all",
+                help="Filter by result type",
+            )
         a.add_argument("-s", "--source", default="")
     a = sub.add_parser("facets")
     a.add_argument("source")

@@ -112,7 +112,10 @@ private suspend fun request(q: JsonObject): JsonElement {
         val enabled = config["enabled"]?.jsonObject?.get(id)?.jsonPrimitive?.boolean ?: (id !in setOf("icecast", "ccmixter"))
         enabled && (id !in setOf("jamendo", "freesound", "europeana") || config.str(id).isNotBlank())
     })
-    val id = q.str("source")
+    val stationsOnly = q.str("op") == "search" && q.str("media_type") == "station"
+    val id = q.str("source").ifEmpty {
+        if (stationsOnly && q.str("page").isNotEmpty()) radio.info.id else ""
+    }
     val query = q.str("query")
     val item by lazy { requireNotNull(ItemJson.decode(q.getValue("item").toString())) }
     val source by lazy { registry.get(id) }
@@ -141,7 +144,11 @@ private suspend fun request(q: JsonObject): JsonElement {
             val rows = mutableListOf<Item>()
             val errors = mutableListOf<String>()
             var next: PageToken? = null
-            val only: (MusicSource) -> Boolean = { id.isEmpty() || it.info.id == id }
+            var stationNext: PageToken? = null
+            val only: (MusicSource) -> Boolean = {
+                if (id.isNotEmpty()) it.info.id == id
+                else !stationsOnly || it.searchKind == ItemKind.STATION || it == links
+            }
             if (q.str("op") == "home") registry.home(only).collect { r ->
                 when (r) {
                     is SourceResult.Ok -> rows.addAll(r.value.flatMap { it.items })
@@ -152,6 +159,7 @@ private suspend fun request(q: JsonObject): JsonElement {
                     is SourceResult.Ok -> {
                         rows.addAll(r.value.items)
                         if (id.isNotEmpty()) next = r.value.next
+                        if (r.source.id == radio.info.id) stationNext = r.value.next
                     }
                     is SourceResult.Failed -> errors.add(r.source.displayName)
                 }
@@ -160,6 +168,7 @@ private suspend fun request(q: JsonObject): JsonElement {
                 put("items", items(rows.distinctBy { it.ref }))
                 put("errors", Json.encodeToJsonElement(errors))
                 put("next", next?.value)
+                stationNext?.let { put("stationNext", it.value) }
             }
         }
         "open" -> registry.details(item.ref).let { pageResult(Page(it.folders + it.tracks, null)) }

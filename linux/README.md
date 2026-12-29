@@ -15,6 +15,10 @@ make -C linux -j4 install
 
 The default prefix is `~/.local`. Add `~/.local/bin` to PATH if needed. For a different location pass an absolute `PREFIX`. A build without installation is available with `make -C linux` in `linux/build/app`. Keep the directory together. The Fedora 44 x86-64 archive requires Python 3.14, the native runtime libraries above and Java 21 or later. Rebuild on systems with a different Python ABI or architecture. Additional GStreamer codecs may be needed for some streams. Install QuickJS as `qjs` for yt-dlp sources that require a JavaScript runtime. The output selector uses `pactl` and the PulseAudio GStreamer plugin, including PipeWire's PulseAudio compatibility service.
 
+## Search filters
+
+Select **All**, **Songs**, **Albums** or **Stations** below the search field before or after searching. The query stays in place and Play all uses the filtered list. Songs includes individual recordings and episodes. Albums includes collections, shows and folders. Select Stations first to search radio sources and saved links directly.
+
 ## Terminal
 
 ```sh
@@ -22,7 +26,9 @@ kairoify --help
 kairoify sources
 kairoify home -s nightride
 kairoify scan "$HOME/Music"
-kairoify search "ambient" -s local
+kairoify search "ambient" -s local --type song
+kairoify search "90s90s HipHop & Rap" --type station
+kairoify search "live" --type album
 kairoify --json search "jazz"
 kairoify facets radiobrowser
 kairoify browse radiobrowser country US

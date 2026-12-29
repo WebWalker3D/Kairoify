@@ -41,7 +41,7 @@ button, entry, dropdown button { background: #23262e; color: #ecedef; border: no
   box-shadow: none; text-shadow: none; border-radius: 9px; padding: 7px 12px; }
 button:hover { background: #343945; }
 button.nav { background: transparent; padding: 11px 12px; }
-button.nav:hover, button.active { background: #3a2e14; color: #ffb547; }
+button.filter:checked, button.nav:hover, button.active { background: #3a2e14; color: #ffb547; }
 button.primary { background: #ffb547; color: #1a1200; font-weight: 800; }
 button.primary:hover { background: #ffca77; }
 button.song { background: transparent; padding: 9px 6px; }
@@ -161,6 +161,27 @@ class Window:
         search.append(self.entry)
         search.append(button("Search", self.search, "primary"))
         page.append(search)
+        self.search_type = "all"
+        self.search_context = None
+        self.search_cache = {}
+        filters = box(False, 6)
+        self.filters = {}
+        for key, title in (
+            ("all", "All"),
+            ("song", "Songs"),
+            ("album", "Albums"),
+            ("station", "Stations"),
+        ):
+            chip = Gtk.ToggleButton(label=title)
+            chip.add_css_class("filter")
+            if key == "all":
+                chip.set_active(True)
+            else:
+                chip.set_group(self.filters["all"])
+            chip.connect("toggled", self.change_filter, key)
+            self.filters[key] = chip
+            filters.append(chip)
+        page.append(filters)
         self.heading = label("Home", "heading", True)
         page.append(self.heading)
         self.tools = box()
@@ -184,6 +205,7 @@ class Window:
 
     def screen(self, name, section=None):
         self.version += 1
+        self.search_context = None
         self.heading.set_text(name)
         self.status.set_text("")
         self.rows = []
@@ -238,7 +260,20 @@ class Window:
         title.set_margin_bottom(5)
         self.list.append(title)
 
+    def change_filter(self, chip, key):
+        if not chip.get_active():
+            return
+        self.search_type = key
+        query = self.entry.get_text().strip()
+        if query and self.search_context and self.search_context[0] == query:
+            self.load(query, "search", source=self.search_context[1], query=query)
+        elif query:
+            self.search()
+        else:
+            self.entry.grab_focus()
+
     def search(self, source=""):
+        self.search_cache.clear()
         query = self.entry.get_text().strip()
         if query:
             self.load(query, "search", source=source, query=query)
@@ -248,7 +283,22 @@ class Window:
     def load(self, name, op, **args):
         self.screen(name, "Playlists" if op == "playlist" else None)
 
+        if op == "search":
+            query = args["query"].strip()
+            source = args.get("source", "")
+            self.entry.set_text(query)
+            self.search_context = (query, source)
+            kind = self.search_type
+            # Keep one query in memory. A station-only request skips unrelated music services.
+            scope = "station" if kind == "station" and not source else "all"
+            cache_key = (query, source, args.get("page"))
+            if cache_key != self.search_cache.get("key"):
+                self.search_cache = {"key": cache_key}
+            args["media_type"] = scope
+
         def show(data):
+            if op == "search":
+                data = lib.filter_search(data, query, kind)
             self.rows = data["items"]
             if op == "local":
                 self.tools.append(button("Add folder", self.folder))
@@ -268,9 +318,28 @@ class Window:
                 + ("   •   Unavailable: " + ", ".join(errors) if errors else "")
             )
             if not self.rows:
-                self.list.append(label("Nothing here yet.", "small"))
+                message = "Nothing here yet."
+                if op == "search":
+                    message = (
+                        "No matching results."
+                        if kind == "all"
+                        else f"No matching {self.filters[kind].get_label().lower()}. Try All or a shorter search."
+                    )
+                self.list.append(label(message, "small"))
 
-        self.task(lambda: lib.results(op, **args), show)
+        if op != "search":
+            self.task(lambda: lib.results(op, **args), show)
+            return
+        cached = self.search_cache.get("all") or self.search_cache.get(scope)
+        if cached is not None:
+            show(cached)
+            return
+
+        def received(data):
+            self.search_cache[scope] = data
+            show(data)
+
+        self.task(lambda: lib.collect("search", **args), received, "Searching…")
 
     def render(self, rows, start=0, playlist=None):
         for idx, r in enumerate(rows[start : start + 50], start):

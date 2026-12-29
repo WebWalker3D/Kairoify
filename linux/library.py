@@ -212,7 +212,33 @@ def position(i, ms):
         c.execute("UPDATE media SET resume=? WHERE id=?", (ms, i))
 
 
+def filter_search(data, query, media_type):
+    # Search providers can return several different kinds, including albums and live links.
+    kind = "track" if media_type == "song" else media_type
+    rows = [r for r in data["items"] if kind == "all" or r["type"] == kind]
+
+    def normalized(text):
+        return "".join(c for c in text.casefold() if c.isalnum())
+
+    key = normalized(query)
+    if key:
+        rows.sort(key=lambda r: normalized(r["title"]) != key)
+    result = dict(data, items=rows)
+    station_next = result.pop("stationNext", None)
+    if kind == "station" and station_next:
+        result["next"] = station_next
+    return result
+
+
 def results(op, **args):
+    if op == "search":
+        media_type = args.pop("media_type", "all")
+        data = collect("search", media_type=media_type, **args)
+        return filter_search(data, args["query"], media_type)
+    return collect(op, **args)
+
+
+def collect(op, **args):
     source = args.get("source", "")
     query = args.get("query", "")
     if op == "favorites":
@@ -224,7 +250,12 @@ def results(op, **args):
     if (
         op == "local"
         or source == "local"
-        or (op in ("home", "search") and not source and not query.startswith(("http://", "https://")))
+        or (
+            op in ("home", "search")
+            and not source
+            and args.get("media_type") != "station"
+            and not query.startswith(("http://", "https://"))
+        )
     ):
         local = listing("WHERE source='local' ORDER BY json_extract(item,'$.title')")
         local = [

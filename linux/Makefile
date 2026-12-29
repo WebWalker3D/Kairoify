@@ -55,4 +55,5 @@ speech: | $(OUT)
 
 .PHONY: test-desktop
 test-desktop: all
+	xvfb-run -a -s '-screen 0 1400x940x24' dbus-run-session -- env GTK_A11Y=none GDK_BACKEND=x11 GSK_RENDERER=cairo python3 test_filters.py
 	xvfb-run -a -s '-screen 0 1400x940x24' dbus-run-session -- bash test_desktop.sh

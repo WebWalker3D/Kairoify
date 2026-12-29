@@ -81,6 +81,18 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.cli("playlists"), {})
         self.cli("play", "99999", fail=True)
 
+    def test_search_filters(self):
+        self.cli("scan", self.root)
+
+        def search(query, source, kind):
+            return self.cli("search", query, "-s", source, "--type", kind)["items"]
+
+        self.assertEqual(search("test", "local", "song")[0]["type"], "track")
+        self.assertEqual(search("test", "local", "station"), [])
+        self.assertEqual(search("test", "local", "album"), [])
+        self.assertEqual(search("dark", "nightride", "station"), search("dark", "nightride", "all"))
+        self.assertEqual(search("dark", "nightride", "song"), [])
+
     def test_catalog(self):
         sources = self.cli("sources")
         self.assertGreaterEqual(len(sources), 28)
@@ -104,6 +116,8 @@ class Integration(unittest.TestCase):
         self.cli("link", url)
         row = self.cli("home", "-s", "links")["items"][0]
         self.assertEqual(row["type"], "album")
+        self.assertEqual(self.cli("search", url, "--type", "album")["items"][0]["id"], row["id"])
+        self.assertEqual(self.cli("search", url, "--type", "station")["items"], [])
         track = self.cli("open", row["id"])["items"][0]
         self.cli("play", track["id"])
         self.assertEqual(self.cli("history")["items"][0]["id"], track["id"])
