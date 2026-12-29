@@ -29,7 +29,15 @@ import library as lib
 from player import Player, background
 
 GOLD, CYAN, DIM, WHITE, CORAL, PURPLE, SELECT = range(1, 8)
-MODES = ("Vinyl", "Horizon", "Spectrum")
+MODES = ("Vinyl", "Horizon", "Spectrum", "Warp")
+THEMES = (
+    ("Amber", (215, 80, 245, 255, 203, 141)),
+    ("Neon", (213, 51, 104, 231, 198, 129)),
+    ("Lagoon", (121, 45, 67, 195, 87, 69)),
+    ("Ember", (220, 209, 137, 230, 196, 167)),
+)
+SPEEDS = (0.25, 0.5, 1, 1.5, 2, 3)
+
 FILTERS = ("all", "song", "album", "station")
 TABS = ("Radio", "Favorites", "Local", "History", "Playlists", "Queue")
 LOGO = (
@@ -58,7 +66,7 @@ def fit(text, width):
     return "".join(out), used
 
 
-def palette():
+def palette(theme=0):
     attrs = {i: 0 for i in range(1, 8)}
     attrs[SELECT] = c.A_REVERSE
     if c.has_colors() and "NO_COLOR" not in os.environ:
@@ -69,7 +77,11 @@ def palette():
             bg = -1
         except c.error:
             pass
-        colors = [215, 80, 245, 255, 203, 141] if c.COLORS >= 256 else [3, 6, 7, 7, 1, 5]
+        colors = (
+            THEMES[theme][1]
+            if c.COLORS >= 256
+            else ((3, 6, 7, 7, 1, 5), (5, 6, 7, 7, 1, 4), (2, 6, 7, 7, 3, 4), (3, 1, 7, 7, 5, 3))[theme]
+        )
         for i, fg in enumerate(colors, 1):
             c.init_pair(i, fg, bg)
             attrs[i] = c.color_pair(i)
@@ -82,10 +94,87 @@ class Art:
     def __init__(self):
         self.mode = 0
         self.phase = 0.0
+        self.reset()
+        self.silence()
+
+    def reset(self):
+        self.u, self.v = 0.5, 0.5
+        self.speed = 2
+        self.bursts = []
+        self.kick = 0
+
+    def silence(self):
         self.levels = []
+        self.peaks = []
+        self.bass = 0
+        self.beat = 0
 
     def spectrum(self, db):
-        self.levels = [min(1, max(0, (float(v) + 75) / 66)) for v in db]
+        if not db:
+            return
+        levels = [min(1, max(0, (float(v) + 75) / 66)) for v in db]
+        bass = max(levels[:5])
+        # Detect new attacks against a moving floor rather than a fixed volume.
+        self.beat = max(self.beat, min(1, max(0, bass - self.bass) * 3))
+        self.bass += (bass - self.bass) * 0.24
+        if len(self.levels) != len(levels):
+            self.levels = levels
+            self.peaks = levels[:]
+        else:
+            self.levels = [max(new, old * 0.77) for old, new in zip(self.levels, levels)]
+            self.peaks = [max(new, old - 0.022) for old, new in zip(self.peaks, levels)]
+
+    def aim(self, u, v):
+        self.u = min(1, max(0, u))
+        self.v = min(1, max(0, v))
+
+    def burst(self):
+        self.kick = 1
+        self.bursts = self.bursts[-5:] + [(self.u, self.v, 0.0)]
+
+    def tick(self, dt, paused):
+        if not paused:
+            self.phase += dt * SPEEDS[self.speed] * (1 + 0.45 * self.beat)
+            self.beat *= math.exp(-6 * dt)
+        # Manual effects are independent of playback, even when paused.
+        self.kick *= math.exp(-4 * dt)
+        self.bursts = [(u, v, age + dt) for u, v, age in self.bursts if age + dt < 1]
+
+    def sparks(self, put, y, x, w, h):
+        for u, v, age in self.bursts:
+            for i in range(32):
+                angle = i * math.tau / 32 + age * 0.4
+                r = h * (1 - (1 - age) ** 2) * (0.35 + 0.28 * (i % 3))
+                col = round(u * (w - 1) + 2 * r * math.cos(angle))
+                row = round(v * (h - 1) + r * math.sin(angle) + age * age * h * 0.25)
+                if 0 <= col < w and 0 <= row < h:
+                    put(
+                        y + row,
+                        x + col,
+                        "*+:."[int(age * 4)],
+                        (WHITE, GOLD, CORAL, PURPLE)[int(age * 4)],
+                    )
+
+    def warp(self, put, y, x, w, h):
+        # Project repeating lanes of stars toward the viewer. Each star has
+        # a stable angle and depth offset so resizing never resets the scene.
+        cx, cy = self.u * (w - 1), self.v * (h - 1)
+        t = self.phase
+        energy = max(self.beat, self.kick)
+        for i in range(min(850, w * h // 5)):
+            angle = i * 2.39996 + t * 0.15
+            z = (i * 0.41421356 + t * 0.35) % 1
+            scale = 0.074 / (1.03 - z) ** 1.32
+            dx = math.cos(angle) * h * 2 * scale
+            dy = math.sin(angle) * h * scale
+            color = DIM if z < 0.38 else (CYAN, GOLD, PURPLE, WHITE)[i % 4]
+            length = int((1 + energy * 5) * z * z * 2)
+            for j in range(length + 1):
+                col = round(cx + dx * (1 - 0.06 * j))
+                row = round(cy + dy * (1 - 0.06 * j))
+                if 0 <= col < w and 0 <= row < h:
+                    put(y + row, x + col, "." if j else ".,+*"[int(z * 4)], DIM if j else color)
+        put(y + round(cy), x + round(cx), "@", GOLD)
 
     def draw(self, put, y, x, w, h, idle):
         if h < 3 or w < 10:
@@ -101,19 +190,24 @@ class Art:
             self.vinyl(put, y, x, w, h)
         elif self.mode == 1:
             self.horizon(put, y, x, w, h)
-        else:
+        elif self.mode == 2:
             self.bars(put, y, x, w, h, idle)
+        else:
+            self.warp(put, y, x, w, h)
+        self.sparks(put, y, x, w, h)
 
     def vinyl(self, put, y, x, w, h):
         # Terminals have roughly twice as many horizontal cells per inch.
-        radius = min(h / 2, w / 4.2)
-        t = self.phase * 3.49  # 33 1/3 RPM
+        radius = min(h / 2, w / 4.2) * (0.86 + 0.14 * max(self.beat, self.kick))
+        cx = (w - 1) / 2 + (self.u - 0.5) * (w - 4 * radius)
+        cy = (h - 1) / 2 + (self.v - 0.5) * (h - 2 * radius)
+        t = self.phase * 3.49 + (self.u - 0.5) * math.tau + 2 * self.kick
         for j in range(h):
-            dy = (j - (h - 1) / 2) / radius
+            dy = (j - cy) / radius
             if abs(dy) > 1:
                 continue
-            for i in range(max(0, int(w / 2 - radius * 2) - 1), min(w, int(w / 2 + radius * 2) + 1)):
-                dx = (i - (w - 1) / 2) / (radius * 2)
+            for i in range(max(0, int(cx - radius * 2) - 1), min(w, int(cx + radius * 2) + 1)):
+                dx = (i - cx) / (radius * 2)
                 r = math.hypot(dx, dy)
                 if r > 1:
                     continue
@@ -132,8 +226,9 @@ class Art:
 
     def horizon(self, put, y, x, w, h):
         t = self.phase
-        pulse = max(self.levels[:6], default=0) if self.levels else 0
-        sky = max(2, h * 2 // 3)
+        pulse = max(self.beat, self.kick)
+        sky = min(h - 1, max(2, int(h * (0.46 + 0.38 * self.v))))
+        center = int((0.15 + 0.7 * self.u) * (w - 1))
         for i in range(0, w, 5):
             put(y + (i * 13 + 7) % sky, x + i, "+" if math.sin(t * 2 + i) > 0.8 else ".", DIM)
         radius = min(sky / 1.55, w / 6) * (1 + 0.10 * pulse)
@@ -142,7 +237,8 @@ class Art:
             if abs(v) > 1 or (j > sky * 0.6 and (sky - j) % 3 == 2):
                 continue
             span = int(radius * 2 * math.sqrt(1 - v * v))
-            put(y + j, x + w // 2 - span, "=" * (2 * span + 1), GOLD if j < sky * 0.55 else CORAL)
+            left, right = max(0, center - span), min(w, center + span + 1)
+            put(y + j, x + left, "=" * (right - left), GOLD if j < sky * 0.55 else CORAL)
         for i in range(w):
             u = (i + t * 2) / w
             z = (1 + math.sin(u * 17) + 0.46 * math.sin(u * 47)) * 0.13 * sky
@@ -154,7 +250,7 @@ class Art:
             if (1 / depth + t * 0.85) % 1 < 0.22:
                 put(y + sky + j, x, "-" * w, PURPLE)
             for k in range(-8, 9):
-                u = k * (0.035 + 0.16 * depth)
+                u = k * (0.035 + 0.16 * depth) + (self.u - 0.5) * 0.7 * (1 - depth)
                 if abs(u) < 0.49:
                     put(
                         y + sky + j,
@@ -176,7 +272,17 @@ class Art:
                     + 0.14 * math.sin(i * 0.56 + self.phase * 3)
                     + 0.11 * math.cos(i * 0.25 - self.phase * 2)
                 )
-            height = max(1, round(amp * h))
+            # Point at a frequency to magnify its neighborhood.
+            distance = (i / (count - 1) - self.u) if count > 1 else 0
+            lens = math.exp(-distance * distance * 60)
+            gain = 1 + (1 - 2 * self.v) * 0.85 * lens
+            if (self.u, self.v) != (0.5, 0.5) and i == round(self.u * (count - 1)):
+                put(y, x + int(i * w / count), "v", GOLD)
+            height = min(h, max(1, round((amp * gain + self.kick * lens) * h)))
+            if self.peaks and not idle:
+                peak = min(h, round(max(self.peaks[a : max(a + 1, b)]) * h * gain))
+                if peak > height + 1:
+                    put(y + h - peak, x + int(i * w / count), "_", WHITE)
             for j in range(height):
                 color = CORAL if j >= 0.78 * h else GOLD if j >= 0.48 * h else CYAN
                 put(y + h - 1 - j, x + int(i * w / count), "=" if j == height - 1 else "#", color)
@@ -185,7 +291,10 @@ class Art:
 class Terminal:
     def __init__(self, screen):
         self.screen = screen
+        self.theme = 0
         self.colors = palette()
+        self.art_box = None
+        self.dragging = False
         self.art = Art()
         self.player = Player(self.notice, self.finished, self.art.spectrum)
         self.page = ""
@@ -210,13 +319,13 @@ class Terminal:
     def notice(self, state, text):
         self.state = state
         if state == "Loading":
-            self.art.levels = []
+            self.art.silence()
         elif state == "Error":
             self.tell(text, 7)
 
     def finished(self):
         self.state = "Stopped"
-        self.art.levels = []
+        self.art.silence()
 
     def request(self, page, task, child=False):
         self.focus = self.help = False
@@ -343,9 +452,50 @@ class Terminal:
         elif isinstance(key, str) and key.isprintable():
             self.edit += key
 
+    def speed(self, delta):
+        self.art.speed = min(len(SPEEDS) - 1, max(0, self.art.speed + delta))
+        self.tell(f"Animation {SPEEDS[self.art.speed]:g}x", 1.5)
+
+    def mouse(self):
+        try:
+            _, mx, my, _, state = c.getmouse()
+        except c.error:
+            return
+        if state & c.BUTTON1_RELEASED:
+            self.dragging = False
+            return
+        if self.help or self.prompt:
+            return
+        if my == self.h - 4 and 10 <= mx < self.w - 12 and state & c.BUTTON1_PRESSED:
+            player = self.player
+            _, length = player.times()
+            if length and not player.live:
+                player.seek((mx - 10) * length / max(1, self.w - 23))
+            return
+        if not self.art_box:
+            return
+        x, y, w, h = self.art_box
+        if not (x <= mx < x + w and y <= my < y + h):
+            return
+        if state & c.BUTTON4_PRESSED:
+            self.speed(1)
+        elif state & getattr(c, "BUTTON5_PRESSED", 0):
+            self.speed(-1)
+        elif state & c.BUTTON3_PRESSED:
+            self.handle("m")
+        elif state & c.BUTTON1_PRESSED or self.dragging:
+            self.art.aim((mx - x) / max(1, w - 1), (my - y) / max(1, h - 1))
+            if not self.dragging:
+                self.art.burst()
+            self.dragging = True
+
     def handle(self, key):
         p = self.player
+        if key == c.KEY_MOUSE:
+            self.mouse()
+            return
         if key == c.KEY_RESIZE:
+            self.dragging = False
             return
         if self.prompt:
             self.input_key(key)
@@ -380,8 +530,30 @@ class Terminal:
             self.prompt, self.edit = "Scan", ""
         elif key == "v":
             self.focus = not self.focus
-        elif key == "m":
-            self.art.mode = (self.art.mode + 1) % len(MODES)
+        elif key in ("m", "M"):
+            if not self.art_box:
+                self.focus = True
+            self.art.mode = (self.art.mode + (1 if key == "m" else -1)) % len(MODES)
+            self.art.burst()
+        elif key == "b":
+            if not self.art_box:
+                self.focus = True
+            self.art.burst()
+        elif key in (",", "."):
+            self.speed(1 if key == "." else -1)
+        elif key == "c":
+            self.theme = (self.theme + 1) % len(THEMES)
+            self.colors = palette(self.theme)
+            self.screen.clear()
+            self.tell("Colors / " + THEMES[self.theme][0], 1.5)
+        elif key == "0":
+            self.art.reset()
+            self.tell("Centered / 1x", 1.5)
+        elif self.focus and key in ("h", "j", "k", "l"):
+            self.art.aim(
+                self.art.u + 0.07 * ((key == "l") - (key == "h")),
+                self.art.v + 0.09 * ((key == "j") - (key == "k")),
+            )
         elif key in ("\n", "\r", c.KEY_ENTER):
             self.activate(row)
         elif key == " ":
@@ -519,6 +691,7 @@ class Terminal:
         if self.art.mode == 2 and not self.art.levels and p.started:
             mode = "DEMO"
         self.put(y, x + w - 10, mode.rjust(9), DIM)
+        self.art_box = (x, y + 1, w, h - 3)
         self.art.draw(self.put, y + 1, x, w, h - 3, not p.current)
         r = p.current or self.selected()
         if r:
@@ -581,6 +754,13 @@ class Terminal:
         else:
             if self.note and time.monotonic() < self.until:
                 self.put(self.h - 2, 1, self.note, GOLD)
+            elif self.focus:
+                self.put(
+                    self.h - 2,
+                    1,
+                    f"{SPEEDS[self.art.speed]:g}x  hjkl steer  b burst  c color  , . speed  0 center  click + drag",
+                    GOLD,
+                )
             elif self.selected():
                 r = self.selected()
                 self.put(
@@ -602,12 +782,16 @@ class Terminal:
                 self.h - 1,
                 1,
                 (
-                    "/ Search  S Stations  Space Pause  v Player  m Art  ? Keys  q Quit"
-                    if self.w >= 69
+                    "/ Search  S Stations  Space Pause  v Player  m Art  b Burst  ? Keys  q Quit"
+                    if self.w >= 78
                     else (
-                        "/ Find  S FM  v View  m Art  ? Keys  q"
-                        if self.w >= 41
-                        else "/ Find  S FM  v View  ? Keys  q"
+                        "/ Search  S Stations  Space Pause  v Player  m Art  ? Keys  q Quit"
+                        if self.w >= 69
+                        else (
+                            "/ Find  S FM  v View  m Art  ? Keys  q"
+                            if self.w >= 41
+                            else "/ Find  S FM  v View  ? Keys  q"
+                        )
                     )
                 ),
                 CYAN,
@@ -615,6 +799,7 @@ class Terminal:
 
     def draw(self):
         self.h, self.w = self.screen.getmaxyx()
+        self.art_box = None
         self.screen.erase()
         if self.w < 40 or self.h < 16:
             self.put(0, 0, "KAIROIFY  |  q quit", GOLD)
@@ -636,7 +821,8 @@ class Terminal:
                         "r Repeat   s Shuffle   f Favorite",
                         "a Add to playlist   e Enqueue",
                         "v Full player    m Art    q Quit",
-                        "Powered by Kairoify",
+                        "hjkl Steer in full view   b Burst",
+                        "c Color   , . Speed   0 Center",
                     ]
                 ):
                     self.put(y + 2 + j, 1, line)
@@ -650,12 +836,15 @@ class Terminal:
                     "Space Pause   n/p Next/previous   x Stop   +/- Volume",
                     "Left/right Seek 10s   r Repeat   s Shuffle list",
                     "f Favorite   e Enqueue   a Add to playlist   i Scan folder",
-                    "v Full player   m Change animation   q Quit",
+                    "v Full player   m/M Next/previous art   q Quit",
+                    "Click + drag or hjkl in full view   b Burst   0 Center",
+                    "Click timeline to seek on recordings",
+                    "c Palette   , . or wheel Speed   Right-click Next art",
                     lib.ATTR,
                     lib.URL,
                 ]
             ):
-                self.put(y + 2 + j, 1, line, DIM if j >= 7 else WHITE)
+                self.put(y + 2 + j, 1, line, DIM if j >= 10 else WHITE)
         else:
             if not self.focus:
                 tabs = ["1 Radio", "2 Favs", "3 Local", "4 History", "5 Lists", "6 Queue"]
@@ -692,7 +881,19 @@ class Terminal:
         if hasattr(c, "set_escdelay"):
             c.set_escdelay(35)
         self.screen.keypad(True)
-        self.screen.timeout(65)
+        try:
+            c.mouseinterval(0)
+            c.mousemask(
+                c.BUTTON1_PRESSED
+                | c.BUTTON1_RELEASED
+                | c.BUTTON3_PRESSED
+                | c.BUTTON4_PRESSED
+                | getattr(c, "BUTTON5_PRESSED", 0)
+                | c.REPORT_MOUSE_POSITION
+            )
+        except c.error:
+            pass
+        self.screen.timeout(50)
         ctx = GLib.MainContext.default()
         p = self.player
         p.repeat = repeat
@@ -709,8 +910,7 @@ class Terminal:
                     if not ctx.iteration(False):
                         break
                 now = time.monotonic()
-                if not p.current or not p.paused:
-                    self.art.phase += min(0.2, now - previous)
+                self.art.tick(min(0.2, now - previous), p.current and p.paused)
                 previous = now
                 self.draw()
                 try:
@@ -724,6 +924,10 @@ class Terminal:
         finally:
             self.epoch += 1
             p.stop()
+            try:
+                c.mousemask(0)
+            except c.error:
+                pass
 
 
 def launch(rows, shuffle, repeat):

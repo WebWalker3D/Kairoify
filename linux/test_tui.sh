@@ -26,7 +26,7 @@ expect() {
     echo "Missing UI text: $1" >&2
     exit 1
 }
-term new-session -d -x 104 -y 32 'kairoify; echo "status=$?"; sleep 60'
+term new-session -d -x 104 -y 32 'TERM=xterm-256color kairoify; echo "status=$?"; sleep 60'
 expect "Nightride FM"
 term send-keys S
 expect "Search [station]"
@@ -42,6 +42,21 @@ term send-keys m
 expect SPECTRUM
 term send-keys Space
 expect PAUSED
+term send-keys m
+expect WARP
+term send-keys -l $'\e[<64;42;14M'
+expect 'Animation 1.5x'
+term send-keys .
+expect 'Animation 2x'
+term send-keys c
+expect 'Colors / Neon'
+term send-keys b h j k l
+term send-keys 0
+expect 'Centered / 1x'
+# Click near the middle of the one-minute file while paused.
+term send-keys -l $'\e[<0;52;29M'
+expect '0:30'
+term send-keys -l $'\e[<0;52;29m'
 term send-keys f
 expect 'Added to favorites'
 term resize-window -x 52 -y 18

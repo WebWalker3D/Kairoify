@@ -32,10 +32,17 @@ Run `kairoify` in a terminal, or explicitly use `kairoify tui`. The opening list
 | Enter, Esc | Play from the selected item or open a collection, go back |
 | Space, n/p, x | Pause or resume, next or previous, stop |
 | Left/right, +/− | Seek ten seconds, change volume |
-| v, m | Expand Now Playing, cycle Vinyl, Horizon and Spectrum |
+| v | Expand or collapse Now Playing |
+| m / Shift+M | Cycle forward or backward through Vinyl, Horizon, Spectrum and Warp |
+| h / j / k / l | Steer left, down, up or right in expanded Now Playing |
+| b / c | Fire a burst or cycle through Amber, Neon, Lagoon and Ember |
+| Comma / period | Slow down or speed up the animation (0.25× to 3×) |
+| 0 | Recenter the scene and restore 1× animation speed |
 | f, e, a | Toggle favorite, enqueue, add to a named playlist |
 | s, r, i | Shuffle the list, toggle repeat, scan a music directory |
 | ?, q | Show keys, quit |
+
+In terminals with mouse support, click the artwork to trigger a burst and drag to steer. Move the record, shift the sunset, highlight a frequency band or fly through the Warp starfield. Right-click to switch scenes and scroll over the artwork to change animation speed. Playback speed stays the same. Click the timeline to seek in a track. Live stations skip this control.
 
 Start directly in Now Playing with `kairoify tui "$HOME/Music/recording.wav"`, `kairoify tui --favorites` or `kairoify play --playlist Road --tui`. Normal subcommands and JSON output remain available. The terminal needs at least 40 columns by 16 rows. Use 80×24 or larger for a split view and 100×32 for the full ASCII banner. Set `NO_COLOR=1` for monochrome. The GStreamer spectrum plugin drives the bars and bass animation. Without it the player shows a decorative demo.
 

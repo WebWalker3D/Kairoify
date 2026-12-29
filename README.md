@@ -91,7 +91,7 @@ The Android app supports Android 8.0 and newer on 64-bit phones.
 
 ## Desktop and terminal
 
-Run **`kairoify`** in a terminal to open the interactive player. Press **S** to search stations, **Enter** to play, **v** for full-screen Now Playing and **m** to cycle through a spinning record, a moving sunset landscape and a live spectrum. [Keyboard guide](linux/README.md#interactive-terminal-player).
+Run **`kairoify`** in a terminal to open the interactive player. Press **S** to search stations, **Enter** to play, **v** for full-screen Now Playing and **m** to cycle through a spinning record, a moving sunset landscape, a live spectrum and a starfield. Drag to steer or use **h/j/k/l** in full-screen mode. Press **b** for a burst and **c** to change colors. [Keyboard guide](linux/README.md#interactive-terminal-player).
 
 [Binary installation instructions](packaging/README.md) cover the Fedora 44 RPM,
 portable Linux archive, local DNF repository and Universal 2 macOS package.
