@@ -19,6 +19,26 @@ The default prefix is `~/.local`. Add `~/.local/bin` to PATH if needed. For a di
 
 Select **All**, **Songs**, **Albums** or **Stations** below the search field before or after searching. The query stays in place and Play all uses the filtered list. Songs includes individual recordings and episodes. Albums includes collections, shows and folders. Select Stations first to search radio sources and saved links directly.
 
+## Interactive terminal player
+
+Run `kairoify` in a terminal, or explicitly use `kairoify tui`. The opening list combines favorite and recently played stations with Nightride FM. Press **S** to search the station directories. The terminal uses the same library, playlists and history as the desktop. It runs independently of a graphical session.
+
+| Key | Action |
+| --- | --- |
+| 1–6 | Radio, favorites, local files, history, playlists, queue |
+| / or Shift+S | Search or go straight to station search |
+| Tab, ] | Cycle search filters, load the next page when available |
+| Arrows up/down, j/k, Page Up/Down | Move through results |
+| Enter, Esc | Play from the selected item or open a collection, go back |
+| Space, n/p, x | Pause or resume, next or previous, stop |
+| Left/right, +/− | Seek ten seconds, change volume |
+| v, m | Expand Now Playing, cycle Vinyl, Horizon and Spectrum |
+| f, e, a | Toggle favorite, enqueue, add to a named playlist |
+| s, r, i | Shuffle the list, toggle repeat, scan a music directory |
+| ?, q | Show keys, quit |
+
+Start directly in Now Playing with `kairoify tui "$HOME/Music/recording.wav"`, `kairoify tui --favorites` or `kairoify play --playlist Road --tui`. Normal subcommands and JSON output remain available. The terminal needs at least 40 columns by 16 rows. Use 80×24 or larger for a split view and 100×32 for the full ASCII banner. Set `NO_COLOR=1` for monochrome. The GStreamer spectrum plugin drives the bars and bass animation. Without it the player shows a decorative demo.
+
 ## Terminal
 
 ```sh
@@ -61,4 +81,4 @@ Search sends queries to enabled providers. The Android provider notes in [AUDIO.
 
 ## Verification
 
-`make -C linux test` checks the built CLI using temporary libraries, generated silence, a loopback HTTP playlist and the offline station list. `make -C linux test-desktop` uses Xvfb, dbus-run-session and gdbus to verify desktop playback and MPRIS. Both tests route sound to a null sink. No external catalog needs to be online for these tests.
+`make -C linux test` checks the built CLI using temporary libraries, generated silence, a loopback HTTP playlist and the offline station list. `make -C linux test-desktop` uses Xvfb, dbus-run-session and gdbus to verify desktop playback and MPRIS. `make -C linux test-tui` checks keyboard controls and resizing in a private tmux server. All three tests route sound to a null sink. No external catalog needs to be online for these tests.

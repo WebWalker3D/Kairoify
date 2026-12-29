@@ -1,16 +1,22 @@
-# Kairoify desktop preview 0.6.0-1
+# Kairoify desktop preview 0.6.0-2
 
 Each download includes the desktop player and CLI. Download the artifact for your system and SHA256SUMS. Run `sha256sum --ignore-missing -c SHA256SUMS` on Fedora, or compare `shasum -a 256 Kairoify-macOS.zip` on macOS against the corresponding entry.
+
+## Terminal player
+
+Run `kairoify` or `kairoify tui` in a terminal. On macOS use `/Applications/Kairoify.app/Contents/MacOS/kairoify-cli tui`. Press **S** for stations, **/** for search, **Tab** to change filters, **Enter** to play, **v** to expand Now Playing and **m** to change visuals. Press **?** for help and **q** to quit.
 
 ## Fedora 44 x86-64
 
 For a system install, download the RPM and run the following from the download folder.
 
 ```sh
-sudo dnf install ./kairoify-0.6.0-0.1.desktop1.fc44.x86_64.rpm
+sudo dnf install ./kairoify-0.6.0-0.1.desktop2.fc44.x86_64.rpm
 kairoify --help
 kairoify-desktop
 ```
+
+If Fedora Software cannot load the RPM, use the DNF command above. If DNF warns that a pending offline update would be invalidated, cancel and finish that update first.
 
 If you already use a local build in ~/.local/bin, that build may take precedence over /usr/bin. Check with `type -a kairoify`. Both builds use the same personal library.
 

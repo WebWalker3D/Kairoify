@@ -10,7 +10,7 @@ endif
 INCLUDE ?= $(shell python3 -c 'import sysconfig;print(sysconfig.get_path("include"))')
 PYLIB ?= -lpython$(PY)
 CFLAGS ?= -O2
-MODULES := cli library player desktop media
+MODULES := cli tui library player desktop media
 .PHONY: all catalog install test engine
 all: speech $(OUT)/kairoify $(OUT)/kairoify-desktop $(MODULES:%=$(OUT)/%.so) catalog engine
 
@@ -57,3 +57,7 @@ speech: | $(OUT)
 test-desktop: all
 	xvfb-run -a -s '-screen 0 1400x940x24' dbus-run-session -- env GTK_A11Y=none GDK_BACKEND=x11 GSK_RENDERER=cairo python3 test_filters.py
 	xvfb-run -a -s '-screen 0 1400x940x24' dbus-run-session -- bash test_desktop.sh
+
+.PHONY: test-tui
+test-tui: all
+	bash test_tui.sh

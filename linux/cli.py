@@ -99,12 +99,17 @@ def parser():
     sub.add_parser("scan").add_argument("folder")
     for name in ("open", "radio", "related", "words", "transcribe", "favorite", "unfavorite"):
         sub.add_parser(name).add_argument("item", help="ID, file path or URL")
-    a = sub.add_parser("play")
-    a.add_argument("items", nargs="*", help="IDs, files or URLs")
-    a.add_argument("--playlist")
-    a.add_argument("--favorites", action="store_true")
-    a.add_argument("--shuffle", action="store_true")
-    a.add_argument("--repeat", action="store_true")
+    for op in ("play", "tui"):
+        a = sub.add_parser(
+            op, help="Interactive terminal player with animated visuals" if op == "tui" else "Play audio"
+        )
+        if op == "play":
+            a.add_argument("--tui", action="store_true", help="Open Now Playing in the terminal")
+        a.add_argument("items", nargs="*", help="IDs, audio files or URLs")
+        a.add_argument("--playlist")
+        a.add_argument("--favorites", action="store_true")
+        a.add_argument("--shuffle", action="store_true")
+        a.add_argument("--repeat", action="store_true")
     a = sub.add_parser("playlist")
     a.add_argument("action", choices="show create add remove move rename delete import".split())
     a.add_argument("name")
@@ -181,7 +186,10 @@ def run(a):
         if action not in ("delete", "rename"):
             return lib.playlist(a.name)
         return
-    if op == "play":
+    if op in ("play", "tui"):
+        interactive = op == "tui" or a.tui
+        if interactive and (a.json or not sys.stdin.isatty() or not sys.stdout.isatty()):
+            raise ValueError("The interactive player needs a terminal without --json")
         rows = []
         if a.playlist:
             rows.extend(lib.playlist(a.playlist))
@@ -190,6 +198,10 @@ def run(a):
         for arg in a.items:
             row = lib.target(arg)
             rows.extend(lib.results("open", item=row)["items"] if row["type"] == "album" else [row])
+        if interactive:
+            from tui import launch
+
+            return launch(rows, a.shuffle, a.repeat)
         return play(rows, a.shuffle, a.repeat)
     if op == "facets":
         return lib.catalog(op, source=a.source)
@@ -213,13 +225,16 @@ def run(a):
 
 
 def main():
-    a = parser().parse_args()
-    if not a.json:
+    args = sys.argv[1:]
+    if not args and sys.stdin.isatty() and sys.stdout.isatty():
+        args = ["tui"]
+    a = parser().parse_args(args)
+    if not a.json and a.op != "tui" and not getattr(a, "tui", False):
         print(lib.ATTR + "  " + lib.URL, file=sys.stderr)
     if a.op == "browse":
         a.kind = a.kind.upper()
     result = run(a)
-    if a.op == "play":
+    if a.op in ("play", "tui"):
         return result
     if a.json:
         print(json.dumps(result, ensure_ascii=False))

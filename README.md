@@ -91,11 +91,13 @@ The Android app supports Android 8.0 and newer on 64-bit phones.
 
 ## Desktop and terminal
 
+Run **`kairoify`** in a terminal to open the interactive player. Press **S** to search stations, **Enter** to play, **v** for full-screen Now Playing and **m** to cycle through a spinning record, a moving sunset landscape and a live spectrum. [Keyboard guide](linux/README.md#interactive-terminal-player).
+
 [Binary installation instructions](packaging/README.md) cover the Fedora 44 RPM,
 portable Linux archive, local DNF repository and Universal 2 macOS package.
-To produce the distribution under `dist/desktop-0.6.0-1/`, run
+To produce the distribution under `dist/desktop-0.6.0-2/`, run
 `./packaging/dist.sh` on Fedora 44 x86-64 with the Linux build and test
-dependencies, Zig, rpm-build, createrepo_c, cpio, desktop-file-utils and unzip.
+dependencies, tmux, Zig, rpm-build, createrepo_c, cpio, desktop-file-utils and unzip.
 Use `--package-only` to repackage already tested builds.
 
 - [Linux desktop and CLI](linux/README.md) share a GTK 4 and GStreamer player, the Kotlin source catalog and a local SQLite library. Build and install with `make -C linux install` after installing the listed dependencies.

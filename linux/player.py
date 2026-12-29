@@ -40,9 +40,10 @@ def background(work, done, failed):
 
 
 class Player:
-    def __init__(self, notify, finished):
+    def __init__(self, notify, finished, spectrum=None):
         Gst.init(None)
         self.notify = notify
+        self.spectrum = spectrum
         self.finished = finished
         self.queue = []
         self.index = -1
@@ -113,6 +114,10 @@ class Player:
             filters.append("equalizer-3bands name=eq")
         if config().get("compress") and Gst.ElementFactory.find("audiodynamic"):
             filters.append("audioconvert ! audiodynamic threshold=0.45 ratio=0.4 ! audioconvert")
+        if self.spectrum and Gst.ElementFactory.find("spectrum"):
+            filters.append(
+                "audioconvert ! spectrum bands=96 threshold=-75 interval=60000000 ! audioconvert"
+            )
         if filters:
             player.props.audio_filter = Gst.parse_bin_from_description(" ! ".join(filters), True)
             self.equalize(config().get("eq", [0, 0, 0]))
@@ -144,7 +149,21 @@ class Player:
     def message(self, bus, msg):
         if not self.pipeline or bus != self.pipeline.get_bus():
             return
-        if msg.type == Gst.MessageType.ERROR:
+        if msg.type == Gst.MessageType.ELEMENT and self.spectrum:
+            structure = msg.get_structure()
+            if structure and structure.has_name("spectrum"):
+                try:
+                    values = list(structure.get_value("magnitude"))
+                except TypeError:
+                    # PyGObject without gst-python cannot unpack GstValueList.
+                    text = structure.to_string().partition("magnitude=")[2]
+                    fields = text.partition("{")[2].partition("}")[0].split(",")
+                    try:
+                        values = [float(field) for field in fields]
+                    except ValueError:
+                        return
+                self.spectrum(values)
+        elif msg.type == Gst.MessageType.ERROR:
             self.error(msg.parse_error()[0].message)
         elif msg.type == Gst.MessageType.EOS:
             position(self.current["id"], 0)
