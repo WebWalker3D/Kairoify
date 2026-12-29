@@ -10,3 +10,5 @@ captures/
 spikes/
 __pycache__/
 .cxx/
+
+/dist/

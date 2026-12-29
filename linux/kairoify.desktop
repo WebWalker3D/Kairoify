@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kairoify
+Comment=Listen to your library, radio, podcasts and archives
+Exec="@APP@/kairoify-desktop" %F
+Icon=kairoify
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+StartupWMClass=icu.kairo.Kairoify
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/x-wav;audio/mp4;
